@@ -3,6 +3,45 @@
 [![License](https://img.shields.io/github/license/cbomkit/cbomkit.svg)](https://opensource.org/licenses/Apache-2.0) <!--- long-description-skip-begin -->
 [![Current Release](https://img.shields.io/github/release/cbomkit/cbomkit.svg)](https://github.com/cbomkit/cbomkit/releases)
 
+## New Features
+
+This fork scans with an extended detection engine: the
+[sonar-cryptography-quant-x](https://github.com/StellaEzeamalu/sonar-cryptography-quant-x) fork
+(`2.0.0-SNAPSHOT`), included through a locally built `cbomkit-lib` `1.3.1-quantx`.
+
+### Python: PyCryptodome and PyCryptodomex
+Both the `Crypto.*` and the `Cryptodome.*` packages are detected:
+- **Ciphers**: AES in every `MODE_*`, DES, DES3, ARC2, ARC4, Blowfish, CAST, ChaCha20, ChaCha20-Poly1305, Salsa20, and RSA with PKCS1-OAEP or PKCS1 v1.5.
+- **Hashes**: MD2, MD4, MD5, the SHA-1, SHA-2 (including truncated SHA-512/t) and SHA-3 families, SHAKE, cSHAKE, TurboSHAKE, KangarooTwelve, TupleHash, Keccak, BLAKE2b/s and RIPEMD-160.
+- **MACs**: HMAC with its digest (MD5 by default), CMAC, Poly1305 and KMAC.
+- **Public keys**: RSA, DSA, ECC (with its curve) and ElGamal, from `generate`, `import_key` and `construct`.
+- **Signatures**: PKCS#1 v1.5, PSS, DSS and EdDSA.
+- **Protocols and KDFs**: PBKDF1 and PBKDF2 (SHA-1 by default), scrypt, bcrypt with its cost, HKDF, SP 800-108 counter mode, Diffie-Hellman key agreement, HPKE and Shamir secret sharing.
+- **Random**: `Crypto.Random`.
+
+Calls on objects whose type cannot be resolved into these packages are no longer reported, which prevents false findings such as `text.split(":")`.
+
+### Java: Spring Security Crypto
+`org.springframework.security.crypto` is detected. Spring Security 7.2's defaults are applied wherever a call leaves out a parameter:
+- **Password encoders**:
+  - `BCryptPasswordEncoder` and `BCrypt` (bcrypt with its cost, 10 by default).
+  - `Argon2PasswordEncoder` (Argon2id with memory, passes, parallelism, salt and hash length).
+  - `SCryptPasswordEncoder` (scrypt with key and salt length).
+  - `Pbkdf2PasswordEncoder` (PBKDF2 with HMAC-SHA-1, -256 or -512, iterations and salt).
+  - `StandardPasswordEncoder`, `MessageDigestPasswordEncoder`, `LdapShaPasswordEncoder` and `Md4PasswordEncoder` (their digests).
+  - `DelegatingPasswordEncoder` and `PasswordEncoderFactories` (reported as the encoder they encode with).
+- **Encryptors**:
+  - `Encryptors` (stronger/delux: AES-256-GCM; standard/text: AES-256-CBC).
+  - `AesBytesEncryptor`, `AesGcmBytesEncryptor`, `AesCbcBytesEncryptor`, `BouncyCastleAesGcmBytesEncryptor` and `BouncyCastleAesCbcBytesEncryptor`.
+  - When a password is used, each AES finding includes the PBKDF2 key derivation it relies on.
+  - `RsaRawEncryptor` and `RsaSecretEncryptor` (RSA or RSA-OAEP; the secret encryptor adds its AES layer).
+- **Key generators**: `KeyGenerators` and `Base64StringKeyGenerator` (SecureRandom).
+
+To resolve these types, the scanner's classpath (`src/main/resources/java/scan/`) now ships `spring-security-crypto-7.2.0.jar` in place of 7.0.0.
+
+### CBOM model: bcrypt and Argon2
+bcrypt and Argon2 (`Argon2id`, `Argon2i`, `Argon2d`) are new key derivation functions (primitive `kdf`). Their names follow the CycloneDX algorithm patterns, e.g. `bcrypt-12` or `Argon2id-65536-3-4-16`.
+
 CBOMkit is a toolset for dealing with Cryptography Bill of Materials (CBOM). CBOMkit includes a
 - **CBOM Generation** ([CBOMkit-hyperion](https://github.com/cbomkit/sonar-cryptography), [CBOMkit-theia](https://github.com/cbomkit/cbomkit-theia)): Generate CBOMs from source code by scanning private and public git repositories to find the used cryptography.
 - **CBOM Viewer ([CBOMkit-coeus](https://github.com/cbomkit/cbomkit?tab=readme-ov-file#cbomkit-coeus))**: Visualize a generated or uploaded CBOM and access comprehensive statistics.
