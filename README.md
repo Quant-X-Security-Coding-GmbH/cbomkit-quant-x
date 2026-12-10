@@ -48,37 +48,121 @@ To resolve these types, the scanner's classpath (`src/main/resources/java/scan/`
 bcrypt and Argon2 (`Argon2id`, `Argon2i`, `Argon2d`) are new key derivation functions (primitive `kdf`). Their names follow the CycloneDX algorithm patterns, e.g. `bcrypt-12` or `Argon2id-65536-3-4-16`.
 
 
-## Quick start
+## Installation
 
-Clone the repository and prepare the environment file for Docker Compose or Podman Compose.
+The scanner of this fork is not part of the published CBOMkit images. `make production` and
+`make edge` start the upstream images from `ghcr.io/cbomkit`, which lack the detections listed
+above. Build and run the backend from this repository as described below.
+
+### Prerequisites
+
+- JDK 21 and Maven 3.9 or later
+- Git
+- Docker with Docker Compose, or Podman with `podman-compose`
+- About 8 GB of free memory for the backend; large repositories need up to 16 GB
+
+### 1. Clone both repositories
+
+The backend depends on the scanner library from the
+[sonar-cryptography-quant-x](https://github.com/Quant-X-Security-Coding-GmbH/sonar-cryptography-quant-x)
+fork. Clone both repositories next to each other and check out the `quant-x` branch.
 
 ```sh
-git clone https://github.com/cbomkit/cbomkit.git
-cd cbomkit
+git clone -b quant-x https://github.com/Quant-X-Security-Coding-GmbH/sonar-cryptography-quant-x.git
+git clone -b quant-x https://github.com/Quant-X-Security-Coding-GmbH/cbomkit-quant-x.git
+```
+
+### 2. Build and install the scanner library
+
+Run this from the root of `sonar-cryptography-quant-x`, not from a module folder and not from
+`cbomkit-quant-x`.
+
+```sh
+cd sonar-cryptography-quant-x
+mvn install -Psonar-cryptography-lib -pl :sonar-cryptography-lib -am
+cd ..
+```
+
+This installs `com.ibm:sonar-cryptography-lib:2.0.0-SNAPSHOT` into your local Maven repository
+(`~/.m2`), where the CBOMkit build picks it up. The `sonar-cryptography-lib` profile pins the
+LGPL-licensed SonarJava 8.6 and SonarPython 4.23 analyzers and fails the build if other versions
+are configured. Add `-DskipTests` to skip the tests.
+
+Repeat this step whenever the `quant-x` branch of `sonar-cryptography-quant-x` changes, then
+restart the backend.
+
+### 3. Configure the database credentials
+
+```sh
+cd cbomkit-quant-x
+cp .env.development.example .env.development
+```
+
+Set `DB_USERNAME` and `DB_PASSWORD` in `.env.development`. Docker Compose creates the PostgreSQL
+user with these values.
+
+### 4. Start the database and the web app
+
+```sh
+make dev-backend
+```
+
+This starts PostgreSQL on port 5432 and the web app on port 8001 in the background. The web app is
+unchanged in this fork, so the upstream frontend image is used. Use `make dev` to start only the
+database, for example when you work with the API alone.
+
+### 5. Start the backend
+
+Pass the same credentials to the backend and start it in Quarkus development mode.
+
+```sh
+export CBOMKIT_DB_USERNAME=<DB_USERNAME from .env.development>
+export CBOMKIT_DB_PASSWORD=<DB_PASSWORD from .env.development>
+./mvnw quarkus:dev
+```
+
+The backend listens on <http://localhost:8081>; <http://localhost:8081/api> reports its status.
+Open the web app at <http://localhost:8001> and start scanning as described under [Usage](#usage).
+
+### Run the backend as a container instead
+
+Build the backend and its image after step 2, then start it with the database and the web app.
+`docker-compose.quant-x.yaml` replaces the upstream backend image with the local one.
+
+```sh
+./mvnw package -DskipTests
+docker build -t cbomkit-quant-x:local -f src/main/docker/Dockerfile.jvm .
 cp .env.production.example .env.production
 ```
 
-Set `DB_USERNAME` and `DB_PASSWORD` in `.env.production`, then start the latest release.
+Set `DB_USERNAME` and `DB_PASSWORD` in `.env.production`, then start all services.
 
 ```sh
-make production
+docker compose -f docker-compose.yaml -f docker-compose.quant-x.yaml \
+  --env-file .env.production --profile prod up
 ```
 
-Open the web app at <http://localhost:8001>. The API status endpoint is at <http://localhost:8081/api>.
+### Update to a new version
 
-<details>
-<summary>Other deployment options</summary>
+```sh
+git -C sonar-cryptography-quant-x pull
+git -C cbomkit-quant-x pull
+```
 
-| Deployment | How to start |
+Then repeat step 2 and restart the backend, or rebuild the image.
+
+### Troubleshooting
+
+| Problem | Solution |
 | --- | --- |
-| Development images | Run `make edge` with the same `.env.production` file. |
-| Podman Compose | Install `podman-compose` and run `make production ENGINE=podman`. |
-| OpenShift with Helm | The `make deploy` target uses `CLUSTER_DOMAIN` from `.env.production` and the [Helm chart](chart/). The chart currently rejects its configured legacy PostgreSQL image during rendering. |
-| Docker Compose with Open Policy Agent (OPA) | Follow the [OPA compliance guide](docs/OPA_COMPLIANCE.md#start-cbomkit-with-opa). |
+| `Could not find the selected project in the reactor: :sonar-cryptography-lib` | Run step 2 from the root of `sonar-cryptography-quant-x`. |
+| `Could not find artifact com.ibm:sonar-cryptography-lib:jar:2.0.0-SNAPSHOT` | Step 2 has not run yet on this machine. |
+| Tests fail because files in `/tmp` cannot be executed (`noexec`) | Append `-DargLine="-Djava.io.tmpdir=$HOME/.cache/cbomkit-tmp"` to the Maven command. |
+| `password authentication failed for user "cbomkit"` | `CBOMKIT_DB_USERNAME` and `CBOMKIT_DB_PASSWORD` do not match the database. Without them, the backend uses `cbomkit`/`cbomkit`. |
+| `make dev-backend` fails because port 5432 or 8001 is already in use | Stop the local PostgreSQL server or the old containers (`docker ps`) that hold the port. |
+| The web app cannot reach the backend | Make sure the backend runs on port 8081 and the web app is opened at <http://localhost:8001>. |
 
-</details>
-
-If you’re upgrading an existing deployment, see the [database migration guide](docs/DATABASE_MIGRATIONS.md).
+If you're upgrading an existing deployment, see the [database migration guide](docs/DATABASE_MIGRATIONS.md).
 
 ## Usage
 
@@ -160,7 +244,7 @@ CBOMkit scans Java, Python, and C# repositories.[^go-support]
 [^go-support]: Go scanning is excluded from the standalone library to avoid redistributing the
     SSAL-licensed SonarGo analyzer. Existing Go CBOMs remain available to view.
 
-CBOMkit scans source code with the standalone [Sonar Cryptography library](https://github.com/cbomkit/sonar-cryptography/packages/3449565). For container images and directories, use [CBOMkit-theia](https://github.com/cbomkit/cbomkit-theia).
+CBOMkit scans source code with the standalone `sonar-cryptography-lib`, built from the [sonar-cryptography-quant-x](https://github.com/Quant-X-Security-Coding-GmbH/sonar-cryptography-quant-x) fork (see [Installation](#installation)). For container images and directories, use [CBOMkit-theia](https://github.com/cbomkit/cbomkit-theia).
 
 ## Contributing and support
 

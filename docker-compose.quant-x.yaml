@@ -1,0 +1,8 @@
+# Runs the locally built Quant-X backend image instead of the upstream
+# ghcr.io/cbomkit/cbomkit image. Use together with docker-compose.yaml:
+#   docker compose -f docker-compose.yaml -f docker-compose.quant-x.yaml \
+#     --env-file .env.production --profile prod up
+services:
+  backend:
+    image: cbomkit-quant-x:local
+    pull_policy: never
