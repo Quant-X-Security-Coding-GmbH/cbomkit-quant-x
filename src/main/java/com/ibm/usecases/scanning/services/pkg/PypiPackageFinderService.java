@@ -23,11 +23,13 @@ import jakarta.annotation.Nonnull;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import org.apache.commons.configuration.HierarchicalINIConfiguration;
 
 public class PypiPackageFinderService extends PackageFinderService {
 
@@ -35,8 +37,9 @@ public class PypiPackageFinderService extends PackageFinderService {
     public static final String SETUP_CFG = "setup.cfg";
     public static final String SETUP_PY = "setup.py";
 
-    public static final String PYPROJECT_TOML_KEY = "project.name";
-    public static final String SETUP_CFG_KEY = "metadata.name";
+    public static final String PYPROJECT_TOML_SECTION = "project";
+    public static final String SETUP_CFG_SECTION = "metadata";
+    public static final String NAME_KEY = "name";
 
     public static final Pattern SETUP_PY_PATTERN =
             Pattern.compile("name\\s*=\\s*['\"]([^'\"]*)['\"]");
@@ -56,15 +59,56 @@ public class PypiPackageFinderService extends PackageFinderService {
             return findPackageNameUsingRegex(buildFile);
         }
 
-        final HierarchicalINIConfiguration cfg =
-                new HierarchicalINIConfiguration(buildFile.toFile());
         if (buildFile.endsWith(SETUP_CFG)) {
-            return Optional.ofNullable(cfg.getString(SETUP_CFG_KEY));
+            return findValueInSection(buildFile, SETUP_CFG_SECTION, NAME_KEY);
         } else if (buildFile.endsWith(PYPROJECT_TOML)) {
-            return Optional.ofNullable(cfg.getString(PYPROJECT_TOML_KEY));
+            return findValueInSection(buildFile, PYPROJECT_TOML_SECTION, NAME_KEY);
         }
 
         return Optional.empty();
+    }
+
+    /**
+     * Reads {@code key} from {@code [section]} of an INI-style file (setup.cfg) or of the top-level
+     * table of a TOML file (pyproject.toml). Only plain {@code key = value} lines are supported,
+     * which is all the package name needs; quotes and trailing comments are stripped.
+     */
+    @Nonnull
+    static Optional<String> findValueInSection(
+            @Nonnull Path file, @Nonnull String section, @Nonnull String key) throws IOException {
+        String currentSection = "";
+        for (String rawLine : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+            final String line = rawLine.strip();
+            if (line.isEmpty() || line.startsWith("#") || line.startsWith(";")) {
+                continue;
+            }
+            if (line.startsWith("[")) {
+                final int end = line.indexOf(']');
+                currentSection = end > 0 ? line.substring(1, end).strip() : "";
+                continue;
+            }
+            final int separator = line.indexOf('=');
+            if (!currentSection.equals(section) || separator <= 0) {
+                continue;
+            }
+            if (!line.substring(0, separator).strip().equals(key)) {
+                continue;
+            }
+            final String value = unquote(line.substring(separator + 1).strip());
+            return value.isEmpty() ? Optional.empty() : Optional.of(value);
+        }
+        return Optional.empty();
+    }
+
+    @Nonnull
+    private static String unquote(@Nonnull String value) {
+        if (!value.isEmpty() && (value.charAt(0) == '"' || value.charAt(0) == '\'')) {
+            final int end = value.indexOf(value.charAt(0), 1);
+            return end > 0 ? value.substring(1, end) : value.substring(1);
+        }
+        // unquoted: drop an inline comment
+        final int comment = value.indexOf(" #");
+        return (comment >= 0 ? value.substring(0, comment) : value).strip();
     }
 
     @Nonnull

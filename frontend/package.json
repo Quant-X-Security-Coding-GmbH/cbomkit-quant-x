@@ -51,5 +51,21 @@
     "> 1%",
     "last 2 versions",
     "not dead"
-  ]
+  ],
+  "overrides": {
+    "ajv@6": "^6.15.0",
+    "ajv@8": "^8.20.0",
+    "colord": "^2.9.4",
+    "cross-spawn@5": "^7.1.2",
+    "css-what": "^8.1.0",
+    "glob": "^14.0.6",
+    "rimraf@3": "^6.0.0",
+    "picomatch@2": "^2.3.2",
+    "postcss": "^8.5.34",
+    "serialize-javascript": "^7.1.5",
+    "uuid": "^11.1.1",
+    "webpack-dev-server": "^5.2.6",
+    "websocket-driver": "^0.8.3",
+    "yaml@1": "^1.10.3"
+  }
 }

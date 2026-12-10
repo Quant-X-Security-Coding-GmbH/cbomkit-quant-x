@@ -107,8 +107,9 @@ user with these values.
 make dev-backend
 ```
 
-This starts PostgreSQL on port 5432 and the web app on port 8001 in the background. The web app is
-unchanged in this fork, so the upstream frontend image is used. Use `make dev` to start only the
+This starts PostgreSQL on port 5432 and the web app on port 8001 in the background. The web app's
+code is unchanged in this fork (only its build tooling is pinned to patched versions), so the
+upstream frontend image is used. Use `make dev` to start only the
 database, for example when you work with the API alone.
 
 ### 5. Start the backend

@@ -40,7 +40,6 @@
     <jgit.version>7.7.1.202607240634-r</jgit.version>
     <httpclient5.version>5.6.4</httpclient5.version>
     <maven-model.version>3.9.16</maven-model.version>
-    <commons-configuration.version>1.10</commons-configuration.version>
     <protobuf-java.version>4.36.1</protobuf-java.version>
     <puppycrawl-checkstyle.version>13.11.0</puppycrawl-checkstyle.version>
 
@@ -138,11 +137,6 @@
       <groupId>org.apache.maven</groupId>
       <artifactId>maven-model</artifactId>
       <version>${maven-model.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>commons-configuration</groupId>
-      <artifactId>commons-configuration</artifactId>
-      <version>${commons-configuration.version}</version>
     </dependency>
     <dependency>
       <groupId>io.quarkus</groupId>
@@ -261,7 +255,11 @@
             <importOrder /> <!-- standard import order -->
             <removeUnusedImports /> <!-- self-explanatory -->
             <formatAnnotations /> <!-- fixes formatting of type annotations -->
-            <licenseHeader> <!-- specify either content or file, but not both -->
+            <!-- Upstream files keep the PQCA header. Files written by Quant-X carry the
+                 Quant-X header: a file opts in by naming Quant-X in its copyright line. -->
+            <licenseHeader>
+              <name>pqca-header</name>
+              <onlyIfContentMatches>\A(?![\s\S]*Copyright \(C\) \d{4} Quant-X Security)</onlyIfContentMatches>
               <content>/*
  * CBOMkit
  * Copyright (C) $YEAR PQCA
@@ -280,7 +278,30 @@
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
- */</content>  <!-- or <file>${project.basedir}/license-header</file> -->
+ */</content>
+            </licenseHeader>
+            <licenseHeader>
+              <name>quant-x-header</name>
+              <onlyIfContentMatches>Copyright \(C\) \d{4} Quant-X Security</onlyIfContentMatches>
+              <content>/*
+ * CBOMkit
+ * Copyright (C) $YEAR Quant-X Security &amp; Coding GmbH
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *      https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */</content>
             </licenseHeader>
           </java>
         </configuration>
